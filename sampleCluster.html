@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Hierarchical Clustering with Modal DataTable</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css"
+    />
+
+    <!-- Bootstrap & DataTables -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css"
+      rel="stylesheet"
+    />
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+    <style>
+      #map {
+        height: 92.3vh;
+      }
+      .custom-cluster {
+        background: rgba(0, 128, 255, 0.7);
+        border-radius: 50%;
+        color: white;
+        text-align: center;
+        line-height: 40px;
+        width: 40px;
+        height: 40px;
+        font-weight: bold;
+      }
+
+      /* Overlay behind side modal */
+      .side-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.4);
+        opacity: 0;
+        visibility: hidden;
+        transition: 0.3s;
+        z-index: 998;
+      }
+
+      /* The side modal panel */
+      .side-modal {
+        position: fixed;
+        top: 0;
+        right: -800px;
+        width: 800px;
+        height: 100%;
+        background: #fff;
+        box-shadow: -2px 0 10px rgba(0, 0, 0, 0.3);
+        transition: right 0.3s ease-in-out;
+        z-index: 999;
+        /* padding-right: 15px; */
+      }
+
+      .side-modal-header {
+        padding: 20px;
+        /* background-color: #f8f9fa; */
+      }
+
+      .side-modal-body {
+        padding: 20px;
+        overflow-y: auto;
+        height: calc(100% - 60px); /* Adjust based on header height */
+      }
+
+      /* When opened */
+      .side-modal.open {
+        right: 0;
+      }
+      .side-overlay.open {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      .side-modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 10px;
+      }
+
+      .form-container {
+        width: 300px;
+        padding: 20px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        background: #f9f9f9;
+      }
+
+      label {
+        font-weight: bold;
+        margin-top: 10px;
+        display: block;
+      }
+
+      select,
+      button {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border-radius: 5px;
+        border: 1px solid #aaa;
+        font-size: 14px;
+      }
+
+      button {
+        background: #007bff;
+        color: white;
+        cursor: pointer;
+        font-weight: bold;
+        border: none;
+      }
+
+      button:hover {
+        background: #0056b3;
+      }
+
+      .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 10px;
+        font-size: 13px;
+        margin-bottom: 20px;
+      }
+      .summary-table th,
+      .summary-table td {
+        border: 1px solid #000;
+        padding: 6px 8px;
+        text-align: center;
+      }
+      .summary-table th {
+        background: #eee;
+        font-weight: 700;
+      }
+
+      #div_variety,
+      #div_landscape,
+      #div_age,
+      #div_date,
+      #div_maturity,
+      #div_soil_type,
+      #div_crop_season {
+        display: none;
+      }
+
+      .styled-date {
+        width: 220px;
+        padding: 10px 12px;
+        font-size: 14px;
+        border: 1px solid #cfcfcf;
+        border-radius: 6px;
+        background: #fff;
+        outline: none;
+        transition: all 0.2s ease-in-out;
+      }
+
+      /* On focus */
+      .styled-date:focus {
+        border-color: #4a90e2;
+        box-shadow: 0 0 4px rgba(74, 144, 226, 0.5);
+      }
+
+      /* Change placeholder style */
+      .styled-date::-webkit-datetime-edit {
+        color: #666;
+      }
+
+      .styled-date::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        opacity: 0.6;
+        transition: opacity 0.2s ease-in-out;
+      }
+
+      .styled-date::-webkit-calendar-picker-indicator:hover {
+        opacity: 1;
+      }
+
+      .navbar {
+        width: 100%;
+        background: #1e90ff;
+        padding: 10px 20px;
+        display: flex;
+        justify-content: center; /* center contents */
+        align-items: center;
+        color: #fff;
+        position: relative;
+      }
+
+      /* Flex wrapper for input + button */
+      .search-container {
+        display: flex;
+        align-items: center;
+        gap: 10px; /* space between input and button */
+        background: #fff;
+        padding: 5px;
+        border-radius: 8px;
+      }
+
+      .search-box {
+        padding: 8px 12px;
+        width: 220px;
+        border: none;
+        outline: none;
+        border-radius: 6px;
+      }
+
+      .search-btn {
+        background: #1e90ff;
+        color: #fff;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: 0.2s;
+      }
+
+      .search-btn:hover {
+        background: #0b6dcf;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar">
+      <div class="nav-left"></div>
+
+      <div class="nav-center">
+        <div class="search-container">
+          <input
+            type="text"
+            class="search-box"
+            placeholder="Search..."
+            id="search-box"
+          />
+          <button class="search-btn" id="search-btn">Search</button>
+          <button class="search-btn" id="search-clr">Clear</button>
+        </div>
+      </div>
+
+      <div class="nav-right"></div>
+    </nav>
+    <div id="map"></div>
+
+    <!-- Side Modal Overlay -->
+    <div id="sideModalOverlay" class="side-overlay"></div>
+
+    <!-- Side Modal -->
+    <div id="sideModal" class="side-modal">
+      <div class="side-modal-header">
+        <h5>MSL RST</h5>
+        <button id="closeSideModal" class="btn-close"></button>
+      </div>
+      <div class="side-modal-body">
+        <!-- <div class="form-container"> -->
+        <table
+          class="summary-table"
+          role="table"
+          aria-label="Soil summary"
+          id="soil_summary"
+        >
+          <thead>
+            <tr>
+              <th>Soil pH</th>
+              <th>Nitrogen</th>
+              <th>Phosphorus</th>
+              <th>Potassium</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+
+        <form action="#" id="formData">
+          <h3>Fertilizer Recommendation</h3>
+          <input type="hidden" id="fertId" />
+          <label for="year">Select Year</label>
+          <select id="year">
+            <option value="">-- Select Year --</option>
+          </select>
+
+          <label for="crop">Select Crop</label>
+          <select id="crop">
+            <option value="">-- Select Crop --</option>
+          </select>
+
+          <div id="div_date">
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" class="styled-date" />
+          </div>
+
+          <div id="div_maturity">
+            <label for="maturity">Select Maturity</label>
+            <select id="maturity">
+              <option value="">-- Select Maturity --</option>
+            </select>
+          </div>
+
+          <div id="div_variety">
+            <label for="variety">Select Variety</label>
+            <select id="variety">
+              <option value="">-- Select Variety --</option>
+            </select>
+          </div>
+
+          <div id="div_landscape">
+            <label for="landscape">Select Landscape</label>
+            <select id="landscape">
+              <option value="">-- Select Landscape --</option>
+            </select>
+          </div>
+
+          <div id="div_age">
+            <label for="age">Select Age</label>
+            <select id="age">
+              <option value="">-- Select Age --</option>
+            </select>
+          </div>
+
+          <div id="div_soil_type">
+            <label for="soil_type">Select Soil Type</label>
+            <select id="soil_type">
+              <option value="">-- Select Soil Type --</option>
+            </select>
+          </div>
+
+          <div id="div_crop_season">
+            <label for="crop_season">Select Cropping Season</label>
+            <select id="crop_season">
+              <option value="">-- Select Cropping Season --</option>
+            </select>
+          </div>
+
+          <button id="generateBtn">Generate</button>
+        </form>
+        <!-- </div> -->
+      </div>
+    </div>
+    <script>
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("date").setAttribute("max", today);
+      const sideModal = document.getElementById("sideModal");
+      const sideOverlay = document.getElementById("sideModalOverlay");
+      const closeSideModal = document.getElementById("closeSideModal");
+      const yrSelect = document.getElementById("year");
+      const crSelect = document.getElementById("crop");
+      const variSelect = document.getElementById("variety");
+      const landSelect = document.getElementById("landscape");
+      const maturitySelect = document.getElementById("maturity");
+      const divLand = document.getElementById("div_landscape");
+      const divVar = document.getElementById("div_variety");
+      const divAge1 = document.getElementById("div_age");
+      const divDate = document.getElementById("div_date");
+      const divSoil = document.getElementById("div_soil_type");
+      const divCropS = document.getElementById("div_crop_season");
+      const divMaturity = document.getElementById("div_maturity");
+      const searchBox = document.getElementById("search-box");
+      const searchBtn = document.getElementById("search-btn");
+      const searchClr = document.getElementById("search-clr");
+
+      const map = L.map("map").setView([12.8797, 121.774], 8);
+
+      const osmLayer = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          attribution: "&copy; OpenStreetMap contributors",
+        }
+      );
+
+      const satelliteLayer = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution:
+            "Tiles &copy; Esri &mdash; Source: Esri, Earthstar Geographics, NASA, NGA, USGS",
+        }
+      );
+
+      osmLayer.addTo(map);
+
+      const baseMaps = {
+        "Map View (OSM)": osmLayer,
+        "Satellite View (Esri)": satelliteLayer,
+      };
+
+      L.control.layers(baseMaps, null, { position: "topleft" }).addTo(map);
+
+      let places = [];
+      let provinceClusters = L.markerClusterGroup();
+      let municipalityClusters = L.markerClusterGroup();
+      let barangayMarkers = L.layerGroup();
+
+      // Fetch data from API
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", "http://localhost:8000/api/msl-rst", true);
+      xhr.responseType = "json";
+      xhr.onload = function () {
+        if (xhr.status === 200) {
+          var resp = xhr.response;
+          if (resp.isSuccess == true) {
+            places = resp.data
+              .filter((item) => item.latitude && item.longitude) // skip items without coords
+              .map((item) => ({
+                name: item.barangay,
+                coords: [parseFloat(item.latitude), parseFloat(item.longitude)],
+                municipality: item.municipality,
+                province: item.province,
+                id: item.id,
+                soil_ph: item.ph,
+                nitrogen: item.n,
+                phosphorus: item.p,
+                potassium: item.k,
+              }));
+
+            initClusters(places);
+          } else {
+            alert(resp.message);
+          }
+        } else {
+          console.log("else: " + resp);
+          console.error("Request failed with status:", xhr.status);
+        }
+      };
+      xhr.onerror = function (e) {
+        console.error(
+          `Error details: Status ${xhr.status}, StatusText ${xhr.statusText}`
+        );
+      };
+      xhr.send();
+
+      searchClr.addEventListener("click", () => {
+        
+        searchBox.value = "";
+        var clear = new XMLHttpRequest();
+        clear.open("GET", "http://localhost:8000/api/msl-rst", true);
+        clear.responseType = "json";
+        clear.onload = function () {
+          if (clear.status === 200) {
+            var resp = clear.response;
+            if (resp.isSuccess == true) {
+              places = resp.data
+                .filter((item) => item.latitude && item.longitude) // skip items without coords
+                .map((item) => ({
+                  name: item.barangay,
+                  coords: [
+                    parseFloat(item.latitude),
+                    parseFloat(item.longitude),
+                  ],
+                  municipality: item.municipality,
+                  province: item.province,
+                  id: item.id,
+                  soil_ph: item.ph,
+                  nitrogen: item.n,
+                  phosphorus: item.p,
+                  potassium: item.k,
+                }));
+
+              initClusters(places);
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.log("else: " + resp);
+            console.error("Request failed with status:", clear.status);
+          }
+        };
+        clear.onerror = function (e) {
+          console.error(
+            `Error details: Status ${clear.status}, StatusText ${clear.statusText}`
+          );
+        };
+        clear.send();
+      });
+
+      searchBtn.addEventListener("click", () => {
+        const filterVal = searchBox.value;
+
+        // Clear old markers first (if they exist)
+        if (window.provinceClusters) map.removeLayer(window.provinceClusters);
+        if (window.municipalityClusters)
+          map.removeLayer(window.municipalityClusters);
+        if (window.barangayMarkers) map.removeLayer(window.barangayMarkers);
+
+        var sendFilter = new XMLHttpRequest();
+        sendFilter.open(
+          "GET",
+          "http://localhost:8000/api/msl-rst?filter=" +
+            encodeURIComponent(filterVal),
+          true
+        );
+
+        sendFilter.responseType = "json";
+
+        sendFilter.onload = function () {
+          if (sendFilter.status === 200) {
+            const resp = sendFilter.response;
+            console.log("Response:", resp);
+
+            if (resp.isSuccess === true) {
+              // Build places array safely
+              places = resp.data
+                .filter((item) => item.latitude && item.longitude) // avoid null coords
+                .map((item) => ({
+                  name: item.barangay,
+                  coords: [
+                    parseFloat(item.latitude),
+                    parseFloat(item.longitude),
+                  ],
+                  municipality: item.municipality,
+                  province: item.province,
+                  id: item.id,
+                  soil_ph: item.ph,
+                  nitrogen: item.n,
+                  phosphorus: item.p,
+                  potassium: item.k,
+                }));
+
+              // Load clusters
+              initClusters(places);
+            }
+          } else {
+            alert(sendFilter.response.message);
+          }
+        };
+
+        sendFilter.onerror = function () {
+          console.error(
+            `Error: Status ${sendFilter.status}, StatusText ${sendFilter.statusText}`
+          );
+        };
+
+        sendFilter.send();
+      });
+
+      // Function to initialize clusters and markers
+      function initClusters(places) {
+        map.removeLayer(provinceClusters);
+        map.removeLayer(municipalityClusters);
+        map.removeLayer(barangayMarkers);
+
+        if (window.provinceClusters) window.provinceClusters.clearLayers();
+        if (window.municipalityClusters)
+          window.municipalityClusters.clearLayers();
+        if (window.barangayMarkers) window.barangayMarkers.clearLayers();
+
+        // Group by province and municipality
+        const provinces = {},
+          municipalities = {};
+        places.forEach((p) => {
+          if (!provinces[p.province]) provinces[p.province] = [];
+          provinces[p.province].push(p);
+          if (!municipalities[p.municipality])
+            municipalities[p.municipality] = [];
+          municipalities[p.municipality].push(p);
+        });
+
+        // Province cluster
+        provinceClusters = L.markerClusterGroup({
+          iconCreateFunction: (c) =>
+            L.divIcon({
+              html: c.getChildCount(),
+              className: "custom-cluster",
+              iconSize: [40, 40],
+            }),
+        });
+
+        Object.keys(provinces).forEach((prov) => {
+          const avgLat =
+            provinces[prov].reduce((sum, p) => sum + p.coords[0], 0) /
+            provinces[prov].length;
+          const avgLng =
+            provinces[prov].reduce((sum, p) => sum + p.coords[1], 0) /
+            provinces[prov].length;
+          provinceClusters.addLayer(
+            L.marker([avgLat, avgLng]).bindPopup(`<b>${prov}</b>`)
+          );
+        });
+
+        // Municipality cluster
+        municipalityClusters = L.markerClusterGroup({
+          iconCreateFunction: (c) =>
+            L.divIcon({
+              html: c.getChildCount(),
+              className: "custom-cluster",
+              iconSize: [40, 40],
+            }),
+        });
+
+        Object.keys(municipalities).forEach((mun) => {
+          municipalities[mun].forEach((p) => {
+            municipalityClusters.addLayer(
+              L.marker(p.coords).bindPopup(
+                `<b>${mun}</b><br>${p.name}</br>Id: ${p.id}`
+              )
+            );
+          });
+        });
+
+        // Barangay markers
+        barangayMarkers = L.layerGroup();
+        places.forEach((p) => {
+          const marker = L.marker(p.coords).bindPopup(
+            `<b>${p.name}</b><br>${p.municipality}, ${p.province}</br>Id: ${p.id}`
+          );
+
+          marker.on("click", () => {
+            const matchingPlaces = places.filter(
+              (place) =>
+                place.coords[0] === p.coords[0] &&
+                place.coords[1] === p.coords[1]
+            );
+
+            sideModal.classList.add("open");
+            sideModalOverlay.classList.add("open");
+
+            yrSelect.value = "";
+            variSelect.value = "";
+            landSelect.value = "";
+            crSelect.value = "";
+            maturitySelect.value = "";
+
+            divLand.style.display = "none";
+            divVar.style.display = "none";
+            divAge1.style.display = "none";
+            divDate.style.display = "none";
+            divSoil.style.display = "none";
+            divCropS.style.display = "none";
+            divMaturity.style.display = "none";
+
+            fertId.value = p.id;
+            const tbody = document.querySelector("#soil_summary tbody");
+            let num = parseFloat(p.soil_ph);
+            tbody.innerHTML = `
+                    <tr>
+                        <td>${num.toFixed(1)}</td>
+                        <td>${p.nitrogen}</td>
+                        <td>${p.phosphorus}</td>
+                        <td>${p.potassium}</td>
+                    </tr>
+                `;
+
+            sideModal.classList.add("open");
+            sideOverlay.classList.add("open");
+
+            closeSideModal.onclick = () => {
+              sideModal.classList.remove("open");
+              sideOverlay.classList.remove("open");
+            };
+
+            // Close when clicking outside
+            sideOverlay.onclick = () => {
+              sideModal.classList.remove("open");
+              sideOverlay.classList.remove("open");
+            };
+          });
+
+          barangayMarkers.addLayer(marker);
+        });
+
+        // Default layer
+        map.addLayer(provinceClusters);
+
+        // Zoom logic
+        map.on("zoomend", () => {
+          const zoom = map.getZoom();
+          if (zoom < 8) {
+            map.addLayer(provinceClusters);
+            map.removeLayer(municipalityClusters);
+            map.removeLayer(barangayMarkers);
+          } else if (zoom >= 8 && zoom < 12) {
+            map.addLayer(municipalityClusters);
+            map.removeLayer(provinceClusters);
+            map.removeLayer(barangayMarkers);
+          } else {
+            map.addLayer(barangayMarkers);
+            map.removeLayer(provinceClusters);
+            map.removeLayer(municipalityClusters);
+          }
+        });
+
+        var xhrs = new XMLHttpRequest();
+        xhrs.open("GET", "http://localhost:8000/api/msl-rst/getYearList", true);
+        xhrs.responseType = "json";
+        xhrs.onload = function () {
+          if (xhrs.status === 200) {
+            var resp = xhrs.response;
+            if (resp.isSuccess == true) {
+              const yearSelect = document.getElementById("year");
+              resp.data.forEach((year) => {
+                const option = document.createElement("option");
+                option.value = year.year;
+                option.textContent = year.year;
+                yearSelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", xhr.status);
+          }
+        };
+        xhrs.onerror = function (e) {
+          console.error(
+            `Error details: Status ${xhr.status}, StatusText ${xhr.statusText}`
+          );
+        };
+        xhrs.send();
+
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "http://localhost:8000/api/crops", true);
+        xhr.responseType = "json";
+        xhr.onload = function () {
+          if (xhr.status === 200) {
+            var resp = xhr.response;
+            if (resp.isSuccess == true) {
+              const cropSelect = document.getElementById("crop");
+
+              resp.data.forEach((crop) => {
+                const option = document.createElement("option");
+                option.value = crop.code;
+                option.textContent = crop.type;
+                cropSelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", xhr.status);
+          }
+        };
+        xhr.onerror = function (e) {
+          console.error(
+            `Error details: Status ${xhr.status}, StatusText ${xhr.statusText}`
+          );
+        };
+        xhr.send();
+      }
+
+      formData.addEventListener("submit", function (e) {
+        e.preventDefault();
+        const year = document.getElementById("year").value;
+        const crop = document.getElementById("crop").value;
+        const id = document.getElementById("fertId").value;
+
+        if (!year || !crop) {
+          alert("Please select both year and crop.");
+          return;
+        } else {
+          $("#formData").on("submit", function (e) {
+            let getLs = document.getElementById("div_landscape");
+            let getVar = document.getElementById("div_variety");
+            let getAge = document.getElementById("div_age");
+            let getDate = document.getElementById("div_date");
+            let getMaturity = document.getElementById("div_maturity");
+            let soilType = document.getElementById("div_soil_type");
+            let devCropS = document.getElementById(
+              "div_crop_seasondiv_crop_season"
+            );
+            let form = $("<form>", {
+              action: "http://localhost:8000/fert",
+              method: "POST",
+              target: "_blank",
+            });
+
+            form.append(
+              $("<input>", {
+                name: "year",
+                value: $("#year").val(),
+                type: "hidden",
+              })
+            );
+            form.append(
+              $("<input>", {
+                name: "crop",
+                value: $("#crop").val(),
+                type: "hidden",
+              })
+            );
+
+            if (getVar.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "variety",
+                  value: $("#variety").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            if (getLs.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "landscape",
+                  value: $("#landscape").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            if (getAge.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "age",
+                  value: $("#age").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            if (getMaturity.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "maturity",
+                  value: $("#maturity").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            if (getDate.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "date",
+                  value: $("#date").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            if (soilType.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "soil_type",
+                  value: $("#soil_type").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            if (divCropS.style.display === "block") {
+              form.append(
+                $("<input>", {
+                  name: "crop_season",
+                  value: $("#crop_season").val(),
+                  type: "hidden",
+                })
+              );
+            }
+
+            form.append(
+              $("<input>", { name: "id", value: fertId.value, type: "hidden" })
+            );
+
+            $("body").append(form);
+            form.submit();
+
+            e.preventDefault();
+          });
+        }
+      });
+
+      document.getElementById("crop").addEventListener("change", function () {
+        let ls = [
+          "corn",
+          "fruits",
+          "vegetables",
+          "root_crops",
+          "fruit_vegetables",
+          "grasses",
+          "rice",
+        ];
+        let vari = ["corn", "rice"];
+        let age = ["fruit_trees", "palm_trees"];
+        let cropSeason = ["rice"];
+        let typeSoil = ["rice"];
+        let dt = ["rice"];
+
+        const varietySelect = document.getElementById("variety");
+        const divVariety = document.getElementById("div_variety");
+        const divLandscape = document.getElementById("div_landscape");
+        const divAge = document.getElementById("div_age");
+        const divDate = document.getElementById("div_Date");
+        const divSoil = document.getElementById("div_soil_type");
+        const divCropping = document.getElementById("div_crop_season");
+        const divMaturity = document.getElementById("div_maturity");
+
+        if (ls.includes(this.value)) {
+          document.getElementById("div_landscape").style.display = "block";
+        } else {
+          document.getElementById("div_landscape").style.display = "none";
+        }
+
+        if (dt.includes(this.value)) {
+          document.getElementById("div_date").style.display = "block";
+        }
+
+        varietySelect.style.display = "block";
+        let value = this.value;
+        let url =
+          "http://localhost:8000/api/fert-right/getVariety?crop=" +
+          encodeURIComponent(value);
+
+        var xhrs = new XMLHttpRequest();
+        xhrs.open("GET", url, true);
+        xhrs.responseType = "json";
+
+        xhrs.onload = function () {
+          if (xhrs.status === 200) {
+            var resp = xhrs.response;
+            if (resp.isSuccess === true) {
+              if (vari.includes(resp.message)) {
+                divVariety.style.display = "block";
+              }
+              varietySelect.innerHTML =
+                '<option value="">-- Select Variety --</option>';
+              resp.data.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.variety;
+                option.textContent = item.variety;
+                varietySelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", xhrs.status);
+          }
+        };
+
+        xhrs.onerror = function () {
+          console.error(`Network error while calling API.`);
+        };
+
+        xhrs.send();
+
+        var sendLandscape = new XMLHttpRequest();
+        sendLandscape.open(
+          "GET",
+          "http://localhost:8000/api/fert-right/getLandscape?crop=" +
+            encodeURIComponent(value),
+          true
+        );
+        sendLandscape.responseType = "json";
+
+        sendLandscape.onload = function () {
+          if (sendLandscape.status === 200) {
+            var resp = sendLandscape.response;
+            if (resp.isSuccess === true) {
+              if (ls.includes(resp.message)) {
+                divLandscape.style.display = "block";
+              }
+              const landscapeSelect = document.getElementById("landscape");
+              landscapeSelect.innerHTML =
+                '<option value="">-- Select Landscape --</option>';
+              resp.data.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.landscape;
+                option.textContent = item.landscape;
+                landscapeSelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", sendLandscape.status);
+          }
+        };
+        sendLandscape.onerror = function () {
+          console.error(`Network error while calling API.`);
+        };
+        sendLandscape.send();
+
+        sendAge = new XMLHttpRequest();
+        sendAge.open(
+          "GET",
+          "http://localhost:8000/api/fert-right/getAge?crop=" +
+            encodeURIComponent(value),
+          true
+        );
+        sendAge.responseType = "json";
+        sendAge.onload = function () {
+          if (sendAge.status === 200) {
+            var resp = sendAge.response;
+            if (resp.isSuccess === true) {
+              if (age.includes(resp.message) || value === "pineapple") {
+                divAge.style.display = "block";
+              }
+              const ageSelect = document.getElementById("age");
+              ageSelect.innerHTML =
+                '<option value="">-- Select Age --</option>';
+              resp.data.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.age;
+                option.textContent = item.age;
+                ageSelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", sendAge.status);
+          }
+        };
+        sendAge.onerror = function () {
+          console.error(`Network error while calling API.`);
+        };
+        sendAge.send();
+
+        sendMaturity = new XMLHttpRequest();
+        sendMaturity.open("GET", "http://localhost:8000/api/maturity", true);
+        sendMaturity.responseType = "json";
+        sendMaturity.onload = function () {
+          if (sendMaturity.status === 200) {
+            var resp = sendMaturity.response;
+            if (resp.isSuccess === true) {
+              if (value === "rice") {
+                divMaturity.style.display = "block";
+              }
+              const maturitySelect = document.getElementById("maturity");
+              maturitySelect.innerHTML =
+                '<option value="">-- Select Maturity --</option>';
+              resp.data.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.code;
+                option.textContent = item.name;
+                maturitySelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", sendMaturity.status);
+          }
+        };
+        sendMaturity.onerror = function () {
+          console.error(`Network error while calling API.`);
+        };
+        sendMaturity.send();
+
+        sendCropSeason = new XMLHttpRequest();
+        sendCropSeason.open(
+          "GET",
+          "http://localhost:8000/api/fert-right/getCroppingSeason?crop=" +
+            encodeURIComponent(value),
+          true
+        );
+        sendCropSeason.responseType = "json";
+        sendCropSeason.onload = function () {
+          if (sendCropSeason.status === 200) {
+            var resp = sendCropSeason.response;
+            if (resp.isSuccess === true) {
+              if (cropSeason.includes(resp.message)) {
+                divCropS.style.display = "block";
+              }
+              const cropSeasonSelect = document.getElementById("crop_season");
+              cropSeasonSelect.innerHTML =
+                '<option value="">-- Select Cropping Season --</option>';
+              resp.data.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.cropping_season;
+                option.textContent = item.cropping_season;
+                cropSeasonSelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", sendCropSeason.status);
+          }
+        };
+        sendCropSeason.onerror = function () {
+          console.error(`Network error while calling API.`);
+        };
+        sendCropSeason.send();
+
+        sendSoilType = new XMLHttpRequest();
+        sendSoilType.open(
+          "GET",
+          "http://localhost:8000/api/fert-right/getSoilType?crop=" +
+            encodeURIComponent(value),
+          true
+        );
+        sendSoilType.responseType = "json";
+        sendSoilType.onload = function () {
+          if (sendSoilType.status === 200) {
+            var resp = sendSoilType.response;
+            if (resp.isSuccess === true) {
+              if (typeSoil.includes(resp.message)) {
+                divSoil.style.display = "block";
+              }
+              const soilTypeSelect = document.getElementById("soil_type");
+              soilTypeSelect.innerHTML =
+                '<option value="">-- Select Soil Type --</option>';
+              resp.data.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.soil_type;
+                option.textContent = item.soil_type;
+                soilTypeSelect.appendChild(option);
+              });
+            } else {
+              alert(resp.message);
+            }
+          } else {
+            console.error("Request failed with status:", sendSoilType.status);
+          }
+        };
+        sendSoilType.onerror = function () {
+          console.error(`Network error while calling API.`);
+        };
+        sendSoilType.send();
+      });
+    </script>
+  </body>
+</html>
